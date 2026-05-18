@@ -9,6 +9,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -36,14 +39,6 @@ jobs:
         name: SeedanceVideoGenerator-Windows
         path: dist/SeedanceVideoGenerator.exe
 
-    - name: Release
-      if: startsWith(github.ref, 'refs/tags/')
-      uses: softprops/action-gh-release@v1
-      with:
-        files: dist/SeedanceVideoGenerator.exe
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   build-macos:
     runs-on: macos-latest
     steps:
@@ -69,14 +64,6 @@ jobs:
       with:
         name: SeedanceVideoGenerator-macOS
         path: dist/SeedanceVideoGenerator
-
-    - name: Release
-      if: startsWith(github.ref, 'refs/tags/')
-      uses: softprops/action-gh-release@v1
-      with:
-        files: dist/SeedanceVideoGenerator
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-macos-intel:
     runs-on: macos-13
@@ -105,10 +92,29 @@ jobs:
         name: SeedanceVideoGenerator-macOS-Intel
         path: dist/SeedanceVideoGenerator-Intel
 
-    - name: Release
-      if: startsWith(github.ref, 'refs/tags/')
-      uses: softprops/action-gh-release@v1
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs:
+      - build-windows
+      - build-macos
+      - build-macos-intel
+    runs-on: ubuntu-latest
+    steps:
+    - name: Download artifacts
+      uses: actions/download-artifact@v4
       with:
-        files: dist/SeedanceVideoGenerator-Intel
+        path: release-assets
+
+    - name: Prepare release assets
+      run: |
+        mkdir release
+        cp release-assets/SeedanceVideoGenerator-Windows/SeedanceVideoGenerator.exe release/SeedanceVideoGenerator-Windows.exe
+        cp release-assets/SeedanceVideoGenerator-macOS/SeedanceVideoGenerator release/SeedanceVideoGenerator-macOS-arm64
+        cp release-assets/SeedanceVideoGenerator-macOS-Intel/SeedanceVideoGenerator-Intel release/SeedanceVideoGenerator-macOS-Intel
+
+    - name: Release
+      uses: softprops/action-gh-release@v2
+      with:
+        files: release/*
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
